@@ -40,8 +40,10 @@ Consequences you must respect:
   boolean — no job details leak here. If a booking insert fails with a
   gear-availability error, that is working as designed, not a bug. The trigger
   fires only on create or a time-window change, so status/payment updates and
-  cancellations are never blocked. The API turns it into a 409 with the
-  trigger's own customer-safe wording, matched on `hint === 'GEAR_BLOCKED'`.
+  cancellations are never blocked. The API turns it into a 409, matched on
+  `hint === 'GEAR_BLOCKED'`, and flags it as `gearBlocked: true` so the flow can
+  swap in the wording below — the trigger's own message is customer-safe but has
+  no number in it, and this is the one refusal a phone call can resolve.
 - **What actually blocks (crew `0101`)** — a **crewed** job (never a dry hire)
   whose equipment list has **both** CDJs *and* the DJM-A9. Either one alone
   doesn't block; nor does a cable-kit row that happens to match `%cdj%`. The
@@ -53,6 +55,19 @@ Consequences you must respect:
   Don't try to query job/crew tables from here. `/api/bookings/availability`
   greys blocked days out by calling the `studio_gear_available` RPC — a bare
   boolean, one call per day, which is exact because the block is whole-day.
+- **A blocked day says so, and hands over the hire line.** The availability
+  response carries `gearBlocked` alongside the slots, because without it the
+  flow could only see fourteen dead slots and called the day *fully booked* —
+  wrong (nothing is booked on it) and a dead end (there's no other option to
+  pick). `BookingFlow` now names the reason on the option step and in
+  `SlotPicker`, and offers `tel:` the **All Ears hire number**, not the studio
+  inbox: where the decks are and when they're back is a hire question, and the
+  person who can answer it is on that phone. The copy lives once in
+  `lib/hire-contact.ts` (`GEAR_BLOCK_HEADING`, `GEAR_BLOCK_NOTE`) and all three
+  surfaces — option step, time picker, submit 409 — read from it. Don't promise
+  more than a conversation: the trigger blocks whole days for **every** insert
+  path including admin quick-book, so nothing short of the gear coming back
+  makes that day bookable.
 - The crew app reads `bookings`, `customers`, `pricing_tiers` and
   `contact_submissions` into an admin-only Studio tab. Renaming or dropping
   columns in those tables breaks the crew app silently.

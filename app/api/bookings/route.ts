@@ -317,9 +317,14 @@ export async function POST(req: NextRequest) {
       );
     }
     // The booth's CDJs + DJM-A9 are out on a crewed All Ears job that day, so
-    // the DB trigger refused the insert. Its message is written for customers.
+    // the DB trigger refused the insert. Its message is written for customers;
+    // `gearBlocked` lets the flow swap in the hire-line version with a number
+    // to ring, rather than leaving someone on a dead end it can't explain.
     if (rpcError.hint === "GEAR_BLOCKED") {
-      return NextResponse.json({ error: rpcError.message }, { status: 409 });
+      return NextResponse.json(
+        { error: rpcError.message, gearBlocked: true },
+        { status: 409 },
+      );
     }
     console.error("[bookings] create_booking_slot failed", rpcError);
     return NextResponse.json({ error: "Could not create the booking." }, { status: 500 });

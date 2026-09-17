@@ -192,9 +192,16 @@ export async function GET(req: NextRequest) {
   // `opensAt` goes back so the picker can say *why* short-notice starts are
   // open ("someone's in from 2pm") instead of contradicting the 4-hour line
   // it printed on the step before.
+  //
+  // `gearBlocked` goes back for the same reason in the other direction. Without
+  // it the flow can only see fourteen unavailable slots, and it said "fully
+  // booked" — about a day with nothing booked on it at all. The gear is out on
+  // an All Ears hire, which is a different sentence with a different answer
+  // (call the hire line), so the flow has to be able to tell the two apart.
   return NextResponse.json({
     date,
     slots,
     opensAt: opensAt !== null ? new Date(opensAt).toISOString() : null,
+    gearBlocked,
   });
 }

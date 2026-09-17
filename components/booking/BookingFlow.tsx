@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, Phone } from "lucide-react";
 import { Calendar } from "./Calendar";
 import { OptionPicker } from "./OptionPicker";
 import { SlotPicker } from "./SlotPicker";
@@ -33,6 +33,12 @@ import {
 } from "@/lib/pricing";
 import { formatNZ } from "@/lib/timezone";
 import { MIN_NOTICE_HOURS, MIN_NOTICE_NOTE } from "@/lib/booking-window";
+import {
+  GEAR_BLOCK_HEADING,
+  GEAR_BLOCK_NOTE,
+  HIRE_PHONE_DISPLAY,
+  HIRE_PHONE_TEL,
+} from "@/lib/hire-contact";
 import { getStoredSource } from "@/lib/attribution";
 import { cn } from "@/lib/utils";
 
@@ -158,6 +164,10 @@ export function BookingFlow({
   /** When the room is already being opened on the chosen day (ISO), if it is —
    *  that's what lets late starts through, so the hints have to say it. */
   const [opensAt, setOpensAt] = useState<string | null>(null);
+  /** The booth's CDJs + mixer are out on an All Ears job this day, so nothing on
+   *  it is bookable. Kept apart from "no slots left" because the day isn't
+   *  booked out — it's a hire question, with a phone number as the answer. */
+  const [gearBlocked, setGearBlocked] = useState(false);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [option, setOption] = useState<BookingOptionId | null>(null);
@@ -199,6 +209,7 @@ export function BookingFlow({
         const next = (d.slots as Slot[]) ?? [];
         setSlots(next);
         setOpensAt((d.opensAt as string | null) ?? null);
+        setGearBlocked(d.gearBlocked === true);
         // Drop an option the (new) day can no longer serve.
         setOption((o) => (o && !optionStartExists(next, bookingOption(pricing, o)) ? null : o));
       })
@@ -206,6 +217,7 @@ export function BookingFlow({
         if (cancelled) return;
         setSlots([]);
         setOpensAt(null);
+        setGearBlocked(false);
       })
       .finally(() => !cancelled && setLoadingSlots(false));
     return () => {
@@ -330,6 +342,9 @@ export function BookingFlow({
     if (loadingSlots) return "Checking availability…";
     const opt = bookingOption(pricing, id);
     if (optionStartExists(slots, opt)) return null;
+    // A blocked day takes out every option at once, so the cards normally give
+    // way to the card below — but never let one claim it's a scheduling problem.
+    if (gearBlocked) return "Gear out on hire";
     if (opt.weekdayDaytimeOnly && !slots.some((s) => s.deal_2h)) return "Mon–Fri only";
     return "No times left this day";
   };
@@ -441,7 +456,14 @@ export function BookingFlow({
       });
       const data = await res.json();
       if (!res.ok) {
-        setSubmitError(data.error || "Something went wrong. Please try again.");
+        // The gear went out on a hire between loading the grid and submitting —
+        // the DB trigger's own wording is customer-safe but has no number in it,
+        // and this is the one refusal a phone call can actually resolve.
+        setSubmitError(
+          data.gearBlocked
+            ? GEAR_BLOCK_NOTE
+            : data.error || "Something went wrong. Please try again.",
+        );
         setSubmitting(false);
         if (res.status === 409) {
           setDir(-1);
@@ -583,21 +605,32 @@ export function BookingFlow({
               {dayIsFull ? (
                 <div className="card p-7">
                   <h3 className="font-display text-h3 font-semibold text-text">
-                    {dateIsToday ? "Nothing left today." : `${dateLabel} is fully booked.`}
+                    {gearBlocked
+                      ? GEAR_BLOCK_HEADING
+                      : dateIsToday
+                        ? "Nothing left today."
+                        : `${dateLabel} is fully booked.`}
                   </h3>
                   <p className="lead mt-3 text-sm text-pretty">
-                    {dateIsToday && !opensAt ? (
+                    {gearBlocked ? (
+                      <>
+                        The booth&apos;s CDJs and mixer double as All Ears hire
+                        stock, so availability is intermittent while they&apos;re
+                        out on a job. Pick another day and you&apos;re away — or
+                        give us a call and we&apos;ll tell you whether{" "}
+                        {dateIsToday ? "today" : (dateLabel ?? "that day")} can
+                        work.
+                      </>
+                    ) : dateIsToday && !opensAt ? (
                       <>
                         We need {MIN_NOTICE_HOURS} hours&apos; notice to have the
-                        room set up for you, so today&apos;s starts have gone —
-                        unless the room was taken or the decks are out on a job
-                        anyway. Pick another day and you&apos;re away.
+                        room set up for you, so today&apos;s starts have gone.
+                        Pick another day and you&apos;re away.
                       </>
                     ) : (
                       <>
-                        Nothing left on that day — either the room is taken or
-                        the decks are out on a job. Pick another day and
-                        you&apos;re away.
+                        The room&apos;s taken for the rest of that day. Pick
+                        another and you&apos;re away.
                       </>
                     )}
                   </p>
@@ -613,9 +646,20 @@ export function BookingFlow({
                       <ArrowLeft className="h-4 w-4" aria-hidden />
                       Pick another day
                     </button>
-                    <a href="/contact?subject=Studio" className="btn btn-secondary">
-                      Ask us about it
-                    </a>
+                    {gearBlocked ? (
+                      <a
+                        href={`tel:${HIRE_PHONE_TEL}`}
+                        className="btn btn-secondary"
+                        aria-label={`Call ${HIRE_PHONE_DISPLAY}`}
+                      >
+                        <Phone className="size-4" aria-hidden /> Call{" "}
+                        {HIRE_PHONE_DISPLAY}
+                      </a>
+                    ) : (
+                      <a href="/contact?subject=Studio" className="btn btn-secondary">
+                        Ask us about it
+                      </a>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -636,6 +680,7 @@ export function BookingFlow({
                 loading={loadingSlots}
                 durationHours={duration || 1}
                 requireDaytime={!!selectedOption?.weekdayDaytimeOnly}
+                gearBlocked={gearBlocked}
                 selectedIdx={startIdx}
                 onSelect={setStartIdx}
               />

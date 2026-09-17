@@ -1,7 +1,13 @@
 "use client";
 
+import { Phone } from "lucide-react";
 import { formatNZ } from "@/lib/timezone";
 import { cn } from "@/lib/utils";
+import {
+  GEAR_BLOCK_HEADING,
+  HIRE_PHONE_DISPLAY,
+  HIRE_PHONE_TEL,
+} from "@/lib/hire-contact";
 import type { Slot } from "./types";
 
 /**
@@ -16,6 +22,7 @@ export function SlotPicker({
   loading,
   durationHours,
   requireDaytime,
+  gearBlocked = false,
   selectedIdx,
   onSelect,
 }: {
@@ -25,6 +32,9 @@ export function SlotPicker({
   durationHours: number;
   /** Only weekday-daytime (deal_2h) starts are selectable. */
   requireDaytime: boolean;
+  /** The booth's gear is out on an All Ears hire this day — every slot is dead
+   *  for a reason that has nothing to do with the grid. */
+  gearBlocked?: boolean;
   selectedIdx: number | null;
   onSelect: (index: number | null) => void;
 }) {
@@ -49,6 +59,27 @@ export function SlotPicker({
   };
 
   const anyStart = slots.some((_, i) => canStart(i));
+  // The gear check comes first: on a blocked day there is no grid to reason
+  // about, and "try another option" is advice that cannot work.
+  if (gearBlocked) {
+    return (
+      <div>
+        <p className="lead">
+          <span className="text-text">{GEAR_BLOCK_HEADING}</span> The booth&apos;s
+          CDJs and mixer double as All Ears hire stock, so availability is
+          intermittent while they&apos;re out on a job. Pick another day, or give
+          us a call and we&apos;ll tell you whether that one can work.
+        </p>
+        <a
+          href={`tel:${HIRE_PHONE_TEL}`}
+          className="btn btn-secondary mt-6"
+          aria-label={`Call ${HIRE_PHONE_DISPLAY}`}
+        >
+          <Phone className="size-4" aria-hidden /> Call {HIRE_PHONE_DISPLAY}
+        </a>
+      </div>
+    );
+  }
   if (!anyStart) {
     return (
       <p className="lead">
