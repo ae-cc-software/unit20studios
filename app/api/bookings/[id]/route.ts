@@ -9,7 +9,7 @@ async function isAdminRequest(): Promise<boolean> {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    return !!user && (!adminEmail || user.email?.toLowerCase() === adminEmail);
+    return !!user && !!adminEmail && user.email?.toLowerCase() === adminEmail; // fail closed (crew audit M5)
   } catch {
     return false;
   }
