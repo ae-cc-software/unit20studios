@@ -25,8 +25,14 @@ import { sendBookingCreatedEmails } from "@/lib/notifications";
 import { createIdVerificationLink } from "@/lib/id-verification";
 import { discountAmountCents, validateDiscountCode } from "@/lib/discounts";
 import type { Booking, Customer, PricingTier } from "@/lib/types";
+import { STUDIO_CLOSED, STUDIO_CLOSED_LINE } from "@/lib/studio-status";
 
 export async function POST(req: NextRequest) {
+  // Closed for renovations (lib/studio-status.ts). 409, as for any time that
+  // can't be booked; the blackout in the database refuses it too.
+  if (STUDIO_CLOSED) {
+    return NextResponse.json({ error: STUDIO_CLOSED_LINE }, { status: 409 });
+  }
   let body: unknown;
   try {
     body = await req.json();

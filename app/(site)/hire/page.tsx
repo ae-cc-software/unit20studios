@@ -16,6 +16,7 @@ import {
   HIRE_PHONE_TEL,
   buildHireMailto,
 } from "@/lib/hire-contact";
+import { WEEKNIGHT_CDJ_DEAL, weeknightDealPriceLabel } from "@/lib/studio-status";
 
 export const metadata: Metadata = {
   title: "Gear hire in Christchurch — DJ, sound & lighting",
@@ -141,6 +142,38 @@ export default function HirePage() {
         <p className="mt-8 font-mono text-meta uppercase tracking-meta text-text-dim">
           Standard day rates. Multi-day, multi-unit and full backline packages on enquiry.
         </p>
+
+        {/* While the studio is closed: practise at home on weeknights. */}
+        <div
+          id={WEEKNIGHT_CDJ_DEAL.anchor}
+          className="mt-10 scroll-mt-28 border border-border p-6 md:p-8"
+        >
+          <p className="eyebrow">Weeknight CDJ deal</p>
+          <h3 className="mt-3 text-xl font-semibold text-text">
+            {WEEKNIGHT_CDJ_DEAL.nights} nights for the price of one, {WEEKNIGHT_CDJ_DEAL.discountPct}% off.
+          </h3>
+          <p className="mt-3 text-text-muted text-pretty">
+            The studio is closed for renovations, so take the decks home to practise. Hire CDJs
+            on {WEEKNIGHT_CDJ_DEAL.days} and keep them two nights for the price of
+            one, with {WEEKNIGHT_CDJ_DEAL.discountPct}% off the day rate
+            {weeknightDealPriceLabel() ? ` (a CDJ-3000 for both nights is ${weeknightDealPriceLabel()})` : ""}.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <a
+              href={buildHireMailto({ subject: "Weeknight CDJ deal" })}
+              className="btn btn-primary"
+            >
+              <Mail className="size-4" aria-hidden /> Email to book
+            </a>
+            <a
+              href={`tel:${HIRE_PHONE_TEL}`}
+              className="btn btn-secondary"
+              aria-label={`Call ${HIRE_PHONE_DISPLAY}`}
+            >
+              <Phone className="size-4" aria-hidden /> Call {HIRE_PHONE_DISPLAY}
+            </a>
+          </div>
+        </div>
       </Section>
 
       {/* 02 — Sound Equipment Hire */}
