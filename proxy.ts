@@ -60,7 +60,7 @@ export async function proxy(req: NextRequest) {
   const email = typeof claims?.email === "string" ? claims.email.toLowerCase() : null;
 
   if (isAdmin) {
-    if (!claims || (adminEmail && email !== adminEmail)) {
+    if (!claims || !adminEmail || email !== adminEmail) { // fail closed: no ADMIN_EMAIL, no admin (crew audit M5, 28 Nov 2026)
       return NextResponse.redirect(new URL("/admin/login", req.url));
     }
   } else {

@@ -22,7 +22,7 @@ export async function requireAdmin() {
   const claims = data?.claims ?? null;
   const email = typeof claims?.email === "string" ? claims.email.toLowerCase() : null;
 
-  if (!claims || (adminEmail && email !== adminEmail)) {
+  if (!claims || !adminEmail || email !== adminEmail) { // fail closed: no ADMIN_EMAIL, no admin (crew audit M5, 28 Nov 2026)
     redirect("/admin/login");
   }
   return { id: String(claims.sub), email };
